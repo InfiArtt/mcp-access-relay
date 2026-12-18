@@ -1,0 +1,7 @@
+# Only for the Python scripts that test the relay with NVDA MCP; the relay itself is Go.
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "RUF", "BLE"]

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.exe
+dist/
+session.json
+.ruff_cache/

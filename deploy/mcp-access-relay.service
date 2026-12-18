@@ -1,0 +1,40 @@
+# systemd unit for the MCP Access relay: copy to /etc/systemd/system/, the program to /usr/local/bin/, and
+# change ExecStart for the front in the README. Then: systemctl daemon-reload; systemctl enable --now mcp-access-relay
+[Unit]
+Description=NVDA MCP Access relay (pairs and forwards end-to-end encrypted sessions)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Behind nginx, Caddy or Apache on the same server:
+ExecStart=/usr/local/bin/mcp-access-relay -listen 127.0.0.1:19470 -trust-proxy
+# Behind Cloudflare Tunnel:
+#ExecStart=/usr/local/bin/mcp-access-relay -listen 127.0.0.1:19470 -ip-header CF-Connecting-IP
+# The relay alone, with certbot's certificate: these four lines instead (relay.example.org is yours).
+#ExecStart=/usr/local/bin/mcp-access-relay -listen :443 -tls-cert %d/cert.pem -tls-key %d/key.pem
+#LoadCredential=cert.pem:/etc/letsencrypt/live/relay.example.org/fullchain.pem
+#LoadCredential=key.pem:/etc/letsencrypt/live/relay.example.org/privkey.pem
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+SystemCallArchitectures=native
+MemoryMax=256M
+TasksMax=512
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

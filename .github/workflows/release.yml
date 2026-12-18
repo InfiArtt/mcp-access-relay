@@ -1,0 +1,47 @@
+# Publishes a release with the relay built for every system the README covers, when a tag such as v1.0.0
+# is pushed on main.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: |
+          go vet ./...
+          go test -race ./...
+      - name: Build
+        run: |
+          mkdir dist
+          for target in linux/amd64 linux/arm64 linux/arm linux/386 linux/riscv64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 freebsd/amd64 freebsd/arm64 openbsd/amd64 netbsd/amd64; do
+            os="${target%/*}" arch="${target#*/}"
+            name="mcp-access-relay-$os-$arch"
+            [ "$os" = windows ] && name="$name.exe"
+            GOOS="$os" GOARCH="$arch" GOARM=6 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "dist/$name" .
+          done
+          cp deploy/setup-root.sh deploy/mcp-access-relay.service dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "MCP Access relay ${GITHUB_REF_NAME#v}" --generate-notes
