@@ -55,8 +55,8 @@ const (
 
 var roomPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// How long a sharer's code waits for a helper. A variable so tests can shorten it.
-var waitTime = 10 * time.Minute
+// How long a sharer's code waits for a helper.
+const waitTime = 10 * time.Minute
 
 type hello struct {
 	V    int    `json:"v"`
@@ -105,6 +105,7 @@ func (r *room) close() { r.once.Do(func() { close(r.closed) }) }
 // Relay holds the rooms and the limits. Safe for concurrent use.
 type Relay struct {
 	ipHeader    string
+	waitTime    time.Duration // waitTime, shorter in tests
 	now         func() time.Time
 	mu          sync.Mutex
 	rooms       map[string]*room
@@ -118,6 +119,7 @@ type Relay struct {
 func NewRelay(ipHeader string) *Relay {
 	return &Relay{
 		ipHeader:    ipHeader,
+		waitTime:    waitTime,
 		now:         time.Now,
 		rooms:       map[string]*room{},
 		connections: map[string]int{},
@@ -213,10 +215,10 @@ func (r *Relay) serveSharer(ctx context.Context, conn *websocket.Conn, messages 
 		r.mu.Unlock()
 		rm.close()
 	}()
-	if send(ctx, conn, map[string]any{"type": "waiting", "expiresIn": int(waitTime.Seconds())}) != nil {
+	if send(ctx, conn, map[string]any{"type": "waiting", "expiresIn": int(r.waitTime.Seconds())}) != nil {
 		return
 	}
-	timer := time.NewTimer(waitTime)
+	timer := time.NewTimer(r.waitTime)
 	defer timer.Stop()
 	// The sharer sends nothing until it is paired; the helper's side forwards its messages after that.
 	select {

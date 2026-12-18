@@ -21,9 +21,13 @@ import (
 
 const testRoom = "0123456789abcdef0123456789abcdef"
 
-func startRelay(t *testing.T) (*Relay, string) {
+// startRelay serves a new relay, changed first by each of configure while nothing else can see it.
+func startRelay(t *testing.T, configure ...func(*Relay)) (*Relay, string) {
 	t.Helper()
 	relay := NewRelay("")
+	for _, change := range configure {
+		change(relay)
+	}
 	server := httptest.NewServer(relay)
 	t.Cleanup(server.Close)
 	return relay, "ws" + strings.TrimPrefix(server.URL, "http") + "/v1"
@@ -187,10 +191,7 @@ func TestTextAfterPairingEndsTheSession(t *testing.T) {
 }
 
 func TestUnusedCodesExpire(t *testing.T) {
-	saved := waitTime
-	waitTime = 200 * time.Millisecond
-	defer func() { waitTime = saved }()
-	_, url := startRelay(t)
+	_, url := startRelay(t, func(relay *Relay) { relay.waitTime = 200 * time.Millisecond })
 	sharer := dial(t, url, "sharer", testRoom)
 	readJSON(t, sharer)
 	if reply := readJSON(t, sharer); reply["code"] != "expired" {
